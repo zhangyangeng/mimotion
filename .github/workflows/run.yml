@@ -4,6 +4,13 @@ on:
     schedule:
         - cron: '27 14 * * *'
     workflow_dispatch:
+        inputs:
+            min_step:
+                description: '本次最小步数（留空则使用 CONFIG 中的 MIN_STEP）'
+                required: false
+            max_step:
+                description: '本次最大步数（留空则使用 CONFIG 中的 MAX_STEP）'
+                required: false
 
 jobs:
     build:
@@ -48,6 +55,8 @@ jobs:
               env:
                   CONFIG: ${{ secrets.CONFIG }}
                   AES_KEY: ${{ secrets.AES_KEY }}
+                  MIN_STEP: ${{ inputs.min_step }}
+                  MAX_STEP: ${{ inputs.max_step }}
               run: |
                   pip3 install -r requirements.txt
                   python3 main.py

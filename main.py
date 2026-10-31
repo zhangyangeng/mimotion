@@ -346,6 +346,11 @@ if __name__ == "__main__":
     if users is None or passwords is None:
         print("未正确配置账号密码，无法执行")
         exit(1)
+    # 支持通过 workflow_dispatch 的 inputs 覆盖步数范围（手动触发时生效，定时任务未传则回退到 CONFIG 默认值）
+    if os.environ.get("MIN_STEP"):
+        config["MIN_STEP"] = os.environ.get("MIN_STEP")
+    if os.environ.get("MAX_STEP"):
+        config["MAX_STEP"] = os.environ.get("MAX_STEP")
     min_step, max_step = get_min_max_by_time()
     use_concurrent = config.get('USE_CONCURRENT')
     if use_concurrent is not None and use_concurrent == 'True':
