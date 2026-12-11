@@ -27,6 +27,20 @@ def get_int_value_default(_config: dict, _key, default):
     return int(_config.get(_key))
 
 
+# 解析步数参数：非数字回退默认值，负数按 0 处理，避免 randint 抛异常导致整个账号失败
+def parse_step_value(_config: dict, _key, default):
+    raw = _config.get(_key, default)
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        print(f"{_key} 配置值 {raw!r} 不是有效数字，回退默认值 {default}")
+        return default
+    if value < 0:
+        print(f"{_key} 配置值 {value} 小于 0，按 0 处理")
+        return 0
+    return value
+
+
 # 获取当前时间对应的最大和最小步数
 def get_min_max_by_time(hour=None, minute=None):
     if hour is None:
@@ -175,7 +189,7 @@ class MiMotionRunner:
         user_token_info["login_token_time"] = get_time()
         user_token_info["app_token_time"] = get_time()
         if self.device_id is None:
-            self.device_id = uuid.uuid4()
+            self.device_id = str(uuid.uuid4())
         user_token_info["device_id"] = self.device_id
         user_tokens[self.user] = user_token_info
         return app_token
@@ -216,11 +230,11 @@ def run_single_account(total, idx, user_mi, passwd_mi):
         log_str += f'{exec_msg}\n'
         exec_result = {"user": user_mi, "success": success,
                        "msg": exec_msg}
-    except:
-        log_str += f"执行异常:{traceback.format_exc()}\n"
-        log_str += traceback.format_exc()
+    except Exception:
+        error_detail = traceback.format_exc()
+        log_str += f"执行异常:{error_detail}\n"
         exec_result = {"user": user_mi, "success": False,
-                       "msg": f"执行异常:{traceback.format_exc()}"}
+                       "msg": f"执行异常:{error_detail}"}
     print(log_str)
     return exec_result
 
@@ -351,7 +365,18 @@ if __name__ == "__main__":
         config["MIN_STEP"] = os.environ.get("MIN_STEP")
     if os.environ.get("MAX_STEP"):
         config["MAX_STEP"] = os.environ.get("MAX_STEP")
-    min_step, max_step = get_min_max_by_time()
+    # 显式传入了步数范围 = 指定步数，原值使用，不再按时间缩放；
+    # 未传入（定时触发、或手动触发但留空）时保留原有按北京时间线性递增，22 点达到 MAX_STEP
+    exact_step = bool(os.environ.get("MIN_STEP") or os.environ.get("MAX_STEP"))
+    if exact_step:
+        min_step = parse_step_value(config, 'MIN_STEP', 18000)
+        max_step = parse_step_value(config, 'MAX_STEP', 25000)
+        if min_step > max_step:
+            print(f"MIN_STEP({min_step}) 大于 MAX_STEP({max_step})，已自动交换两者")
+            min_step, max_step = max_step, min_step
+    else:
+        min_step, max_step = get_min_max_by_time()
+    print(f"步数范围模式：{'指定步数（不按时间缩放）' if exact_step else '按北京时间线性递增'}，本次随机范围：{min_step}~{max_step}")
     use_concurrent = config.get('USE_CONCURRENT')
     if use_concurrent is not None and use_concurrent == 'True':
         use_concurrent = True
